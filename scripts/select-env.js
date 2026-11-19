@@ -6,6 +6,7 @@ const variant = process.argv[2];
 const ENV_FILES = {
   simulator: 'env.simulator.local',
   device: 'env.device.local',
+  'device-staging': 'env.device.staging',
 };
 
 if (!variant || !ENV_FILES[variant]) {
