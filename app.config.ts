@@ -1,6 +1,6 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
-const STAGING_BUNDLE_IDENTIFIER = "com.bimal13.geeniemobile.staging";
+const STAGING_BUNDLE_IDENTIFIER = "app.thegeenie.staging";
 
 /**
  * Keeps the default app configuration for local development, while giving the

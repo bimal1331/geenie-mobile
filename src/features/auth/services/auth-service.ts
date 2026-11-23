@@ -1,4 +1,5 @@
 import type { AuthChangeEvent, Session, Subscription, User } from '@supabase/supabase-js';
+import * as AppleAuthentication from 'expo-apple-authentication';
 
 import type { AppAuthSession, AppUserProfile, AuthErrorCode } from '@/features/auth/types';
 import { getSupabaseClient } from '@/services/supabase/client';
@@ -63,6 +64,12 @@ function normalizeEmail(email: string) {
 
 function normalizeCode(token: string) {
   return token.trim();
+}
+
+function getAppleFullName(credential: AppleAuthentication.AppleAuthenticationCredential) {
+  return [credential.fullName?.givenName, credential.fullName?.middleName, credential.fullName?.familyName]
+    .filter((name): name is string => Boolean(name?.trim()))
+    .join(' ');
 }
 
 function resolveMessage(
@@ -132,6 +139,54 @@ export async function verifyEmailOtp(email: string, token: string) {
 
   if (error) {
     throw resolveMessage(error, 'invalid_code', 'Unable to verify your sign-in code.');
+  }
+}
+
+export function isAppleSignInCancellation(error: unknown) {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 'ERR_REQUEST_CANCELED'
+  );
+}
+
+export async function signInWithApple() {
+  const supabase = getSupabaseClient();
+  const credential = await AppleAuthentication.signInAsync({
+    requestedScopes: [
+      AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+      AppleAuthentication.AppleAuthenticationScope.EMAIL,
+    ],
+  });
+
+  if (!credential.identityToken) {
+    throw new AppAuthError('sign_in_failed', 'Apple did not return a sign-in token. Please try again.');
+  }
+
+  const { error } = await supabase.auth.signInWithIdToken({
+    provider: 'apple',
+    token: credential.identityToken,
+  });
+
+  if (error) {
+    throw resolveMessage(error, 'sign_in_failed', 'Unable to sign in with Apple right now.');
+  }
+
+  const fullName = getAppleFullName(credential);
+
+  if (!fullName) {
+    return;
+  }
+
+  const { error: profileError } = await supabase.auth.updateUser({
+    data: { full_name: fullName },
+  });
+
+  if (profileError && __DEV__) {
+    console.warn('[auth] Signed in with Apple, but could not save the Apple name.', {
+      error: profileError,
+    });
   }
 }
 

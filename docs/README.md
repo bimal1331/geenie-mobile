@@ -55,7 +55,7 @@ npm run start:device-staging-client
 ```
 
 The staging build is named **Geenie Staging** and uses
-`com.bimal13.geeniemobile.staging`; local development retains the existing
+`app.thegeenie.staging`; local development retains the existing
 `com.bimal13.geeniemobile` identifier.
 
 ## Current stack

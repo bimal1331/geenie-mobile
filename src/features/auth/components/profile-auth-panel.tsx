@@ -1,15 +1,23 @@
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import * as AppleAuthentication from 'expo-apple-authentication';
 
 import { SectionCard } from '@/components/app-screen';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Colors, Spacing } from '@/constants/theme';
 import { useAuth } from '@/features/auth/hooks/use-auth';
-import { sendEmailOtp, signOutUser, verifyEmailOtp } from '@/features/auth/services/auth-service';
+import {
+  isAppleSignInCancellation,
+  sendEmailOtp,
+  signInWithApple,
+  signOutUser,
+  verifyEmailOtp,
+} from '@/features/auth/services/auth-service';
 import { useTheme } from '@/hooks/use-theme';
 
 type AuthStep = 'email' | 'code';
+type SubmissionAction = 'apple' | 'email' | 'sign-out' | 'verify-code';
 
 function getAccountMonogram(value: string | null | undefined) {
   return value?.trim().charAt(0).toUpperCase() || 'G';
@@ -22,15 +30,29 @@ export function ProfileAuthPanel() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionAction, setSubmissionAction] = useState<SubmissionAction | null>(null);
+  const [isAppleSignInAvailable, setIsAppleSignInAvailable] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const normalizedEmail = useMemo(() => email.trim().toLowerCase(), [email]);
   const canSendCode = normalizedEmail.includes('@') && normalizedEmail.includes('.');
   const canVerifyCode = code.trim().length === 6;
+  const isSendingCode = submissionAction === 'email';
+  const isVerifyingCode = submissionAction === 'verify-code';
+  const isSigningOut = submissionAction === 'sign-out';
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios') {
+      return;
+    }
+
+    void AppleAuthentication.isAvailableAsync().then(setIsAppleSignInAvailable);
+  }, []);
 
   async function handleSendCode() {
     setIsSubmitting(true);
+    setSubmissionAction('email');
     setErrorMessage(null);
     setFeedback(null);
 
@@ -51,11 +73,13 @@ export function ProfileAuthPanel() {
       setErrorMessage(message);
     } finally {
       setIsSubmitting(false);
+      setSubmissionAction(null);
     }
   }
 
   async function handleVerifyCode() {
     setIsSubmitting(true);
+    setSubmissionAction('verify-code');
     setErrorMessage(null);
     setFeedback(null);
 
@@ -76,11 +100,44 @@ export function ProfileAuthPanel() {
       setErrorMessage(message);
     } finally {
       setIsSubmitting(false);
+      setSubmissionAction(null);
+    }
+  }
+
+  async function handleAppleSignIn() {
+    if (isSubmitting) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmissionAction('apple');
+    setErrorMessage(null);
+    setFeedback(null);
+
+    try {
+      await signInWithApple();
+      setFeedback('You are now signed in.');
+    } catch (error) {
+      if (isAppleSignInCancellation(error)) {
+        return;
+      }
+
+      const message = error instanceof Error ? error.message : 'Unable to sign in with Apple.';
+
+      if (__DEV__) {
+        console.error('[ProfileAuthPanel] Unable to sign in with Apple', { error });
+      }
+
+      setErrorMessage(message);
+    } finally {
+      setIsSubmitting(false);
+      setSubmissionAction(null);
     }
   }
 
   async function handleSignOut() {
     setIsSubmitting(true);
+    setSubmissionAction('sign-out');
     setErrorMessage(null);
     setFeedback(null);
 
@@ -102,6 +159,7 @@ export function ProfileAuthPanel() {
       setErrorMessage(message);
     } finally {
       setIsSubmitting(false);
+      setSubmissionAction(null);
     }
   }
 
@@ -161,7 +219,7 @@ export function ProfileAuthPanel() {
             ]}>
             <ThemedView type="backgroundSelected" style={styles.secondaryButton}>
               <ThemedText type="smallBold">
-                {isSubmitting ? 'Signing out...' : 'Sign out'}
+                {isSigningOut ? 'Signing out...' : 'Sign out'}
               </ThemedText>
             </ThemedView>
           </Pressable>
@@ -251,7 +309,7 @@ export function ProfileAuthPanel() {
                         ? theme.textSecondary
                         : Colors.light.background,
                   }}>
-                  {isSubmitting ? 'Sending code...' : 'Email me a code'}
+                  {isSendingCode ? 'Sending code...' : 'Email me a code'}
                 </ThemedText>
               </View>
             </Pressable>
@@ -282,7 +340,7 @@ export function ProfileAuthPanel() {
                           ? theme.textSecondary
                           : Colors.light.background,
                     }}>
-                    {isSubmitting ? 'Verifying...' : 'Verify code'}
+                  {isVerifyingCode ? 'Verifying...' : 'Verify code'}
                   </ThemedText>
                 </View>
               </Pressable>
@@ -301,6 +359,25 @@ export function ProfileAuthPanel() {
             </>
           )}
         </View>
+
+        {step === 'email' && isAppleSignInAvailable ? (
+          <>
+            <View style={styles.signInDivider}>
+              <View style={[styles.dividerLine, { backgroundColor: theme.borderSoft }]} />
+              <ThemedText type="small" themeColor="textSecondary">
+                or
+              </ThemedText>
+              <View style={[styles.dividerLine, { backgroundColor: theme.borderSoft }]} />
+            </View>
+            <AppleAuthentication.AppleAuthenticationButton
+              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+              cornerRadius={24}
+              onPress={handleAppleSignIn}
+              style={[styles.appleButton, isSubmitting && styles.appleButtonDisabled]}
+            />
+          </>
+        ) : null}
 
         {feedback ? <ThemedText>{feedback}</ThemedText> : null}
         {errorMessage ? (
@@ -331,6 +408,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.two,
+  },
+  signInDivider: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  dividerLine: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+  },
+  appleButton: {
+    height: 48,
+    width: '100%',
+  },
+  appleButtonDisabled: {
+    opacity: 0.55,
   },
   primaryButtonPressable: {
     borderRadius: 999,

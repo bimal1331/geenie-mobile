@@ -16,9 +16,9 @@ Signed-in user
   -> user-owned data such as user_settings
 ```
 
-## Current sign-in method
+## Sign-in methods
 
-Today the mobile app uses Supabase email OTP:
+The mobile app supports Supabase email OTP and native iOS Sign in with Apple:
 
 ```text
 Profile screen
@@ -27,6 +27,19 @@ Profile screen
   -> Supabase Auth session
   -> AuthProvider resolves public.users profile
 ```
+
+```text
+Profile screen on iOS
+  -> Apple native authorization sheet
+  -> Supabase signInWithIdToken(Apple identity token)
+  -> Supabase Auth session
+  -> AuthProvider resolves public.users profile
+```
+
+The app requests Apple name and email scopes. Apple supplies a user's name only
+on their first authorization, so the auth service writes that name to Supabase
+user metadata when it is available. The Apple button is only rendered when iOS
+reports that native Apple authentication is available.
 
 Relevant code:
 
