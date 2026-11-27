@@ -101,3 +101,14 @@ The difference is that admins also have a row in `public.admin_users`, which
 the admin dashboard checks before allowing dashboard access.
 
 So auth method does not define role. Authorization comes from app tables.
+
+## Account deletion
+
+Profile allows signed-in users to confirm permanent account deletion. The mobile
+API derives the account ID from the authenticated session and deletes the Auth
+user and its cascading app data. The app clears its local session, playback
+state, settings, listening resume point, and scheduled practice reminders.
+
+Apple-linked users receive instructions to stop using Geenie in Apple Account
+settings. The current native sign-in does not retain Apple credentials for
+automatic revocation; users must revoke that authorization separately.

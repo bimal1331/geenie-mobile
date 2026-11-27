@@ -5,6 +5,7 @@ import { AppScreen, SectionCard } from '@/components/app-screen';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { DeleteAccountSection } from '@/features/auth/components/delete-account-section';
 import { ProfileAuthPanel } from '@/features/auth/components/profile-auth-panel';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
@@ -80,17 +81,7 @@ export default function ProfileScreen() {
         />
       </SectionCard>
 
-      {isAuthenticated ? (
-        <SectionCard
-          title="Account management"
-          description="Controls for your account will be kept clear and easy to find.">
-          <ProfilePlaceholderRow
-            title="Delete account"
-            description="Permanently remove your account and associated data."
-            isLast
-          />
-        </SectionCard>
-      ) : null}
+      {isAuthenticated ? <DeleteAccountSection /> : null}
 
       <SectionCard title="About Geenie" description="A calm space for returning to your words.">
         <View style={[styles.aboutRow, { borderTopColor: theme.dividerSoft }]}>
