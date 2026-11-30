@@ -7,6 +7,13 @@ type ApiRequestOptions = {
   auth?: 'none' | 'optional' | 'required';
 };
 
+export class ApiError extends Error {
+  constructor(message: string, public status: number, public code?: string) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 async function getAccessTokenIfNeeded(mode: ApiRequestOptions['auth']) {
   if (mode === 'none') {
     return null;
@@ -77,17 +84,19 @@ async function apiRequest<TResponse>(path: string, options: ApiRequestOptions = 
   const contentType = response.headers.get('content-type') ?? '';
   const isJsonResponse = contentType.includes('application/json');
   const payload = isJsonResponse
-    ? ((await response.json()) as TResponse & { error?: string })
+    ? ((await response.json()) as TResponse & { error?: string; code?: string })
     : null;
   const textPayload = isJsonResponse ? null : await response.text();
 
   if (!response.ok) {
-    const error = new Error(
+    const error = new ApiError(
       typeof payload === 'object' && payload && 'error' in payload && payload.error
         ? payload.error
         : textPayload
           ? `Request failed with status ${response.status}: ${textPayload.slice(0, 160)}`
           : `Request failed with status ${response.status}.`,
+      response.status,
+      typeof payload?.code === 'string' ? payload.code : undefined,
     );
 
     if (__DEV__) {
@@ -144,11 +153,12 @@ export async function apiPost<TResponse>(
 
 export async function apiDelete<TResponse>(
   path: string,
-  options: Pick<ApiRequestOptions, 'auth'> = {},
+  options: Pick<ApiRequestOptions, 'auth' | 'body'> = {},
 ): Promise<TResponse> {
   return apiRequest<TResponse>(path, {
     method: 'DELETE',
     auth: options.auth ?? 'none',
+    body: options.body ?? null,
   });
 }
 

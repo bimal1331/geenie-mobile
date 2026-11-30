@@ -109,6 +109,9 @@ API derives the account ID from the authenticated session and deletes the Auth
 user and its cascading app data. The app clears its local session, playback
 state, settings, listening resume point, and scheduled practice reminders.
 
-Apple-linked users receive instructions to stop using Geenie in Apple Account
-settings. The current native sign-in does not retain Apple credentials for
-automatic revocation; users must revoke that authorization separately.
+For an Apple-linked account, the app requests fresh Apple authorization. The
+server verifies that identity against the linked Supabase identity and revokes
+the Apple token before deleting the account, without retaining Apple tokens.
+If authorization or revocation fails, the user can explicitly proceed and is
+then directed to revoke access manually in Apple Account settings. Cancelling
+Apple's authorization prompt leaves the Geenie account intact.
