@@ -1,5 +1,8 @@
 import type { AuthChangeEvent, Session, Subscription, User } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import Constants from 'expo-constants';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 
 import type { AppAuthSession, AppUserProfile, AuthErrorCode } from '@/features/auth/types';
 import { getSupabaseClient } from '@/services/supabase/client';
@@ -188,6 +191,62 @@ export async function signInWithApple() {
       error: profileError,
     });
   }
+}
+
+export async function signInWithGoogle() {
+  const supabase = getSupabaseClient();
+
+  // PKCE needs secure randomness and SHA-256 to protect the authorization code.
+  if (!globalThis.crypto?.getRandomValues || !globalThis.crypto?.subtle || typeof TextEncoder === 'undefined') {
+    throw new AppAuthError('sign_in_failed', 'Secure Google sign-in is unavailable on this device.');
+  }
+
+  // Use this build's scheme so staging and local sign-ins return to the right app.
+  const scheme = Constants.expoConfig?.scheme;
+
+  if (typeof scheme !== 'string' || !scheme) {
+    throw new AppAuthError('sign_in_failed', 'Google sign-in is not configured for this app.');
+  }
+
+  const redirectUrl = Linking.createURL('auth/callback', { scheme });
+  // Supabase prepares the OAuth URL and PKCE verifier; the app opens the URL itself.
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: redirectUrl, skipBrowserRedirect: true },
+  });
+
+  if (error || !data.url) {
+    throw new AppAuthError('sign_in_failed', 'Unable to start Google sign-in. Please try again.');
+  }
+
+  // Google authenticates in the system browser, then redirects back to the app.
+  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
+
+  // Closing the browser is a cancellation, not a sign-in error.
+  if (result.type === 'cancel' || result.type === 'dismiss') {
+    return false;
+  }
+
+  // Only accept a callback to the exact redirect URL requested above.
+  if (result.type !== 'success' || result.url.split(/[?#]/, 1)[0] !== redirectUrl) {
+    throw new AppAuthError('sign_in_failed', 'Unable to complete Google sign-in. Please try again.');
+  }
+
+  const { queryParams } = Linking.parse(result.url);
+  const code = queryParams?.code;
+
+  if (typeof code !== 'string' || !code) {
+    throw new AppAuthError('sign_in_failed', 'Google sign-in did not return an authorization code.');
+  }
+
+  // Exchange the one-time code and stored PKCE verifier for a Supabase session.
+  const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+
+  if (exchangeError) {
+    throw new AppAuthError('sign_in_failed', 'Unable to complete Google sign-in. Please try again.');
+  }
+
+  return true;
 }
 
 export async function signOutUser() {

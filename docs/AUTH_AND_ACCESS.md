@@ -18,7 +18,8 @@ Signed-in user
 
 ## Sign-in methods
 
-The mobile app supports Supabase email OTP and native iOS Sign in with Apple:
+The mobile app supports Supabase email OTP, native iOS Sign in with Apple, and
+browser-based Google sign-in:
 
 ```text
 Profile screen
@@ -40,6 +41,13 @@ The app requests Apple name and email scopes. Apple supplies a user's name only
 on their first authorization, so the auth service writes that name to Supabase
 user metadata when it is available. The Apple button is only rendered when iOS
 reports that native Apple authentication is available.
+
+Google sign-in uses Supabase OAuth with PKCE and returns through the app's
+environment-specific URL scheme. The Supabase project's allowed redirect URLs
+must include `geeniemobile-staging://auth/callback` for staging and
+`geeniemobile://auth/callback` for the default app. Google Cloud's redirect URI
+remains the Supabase Auth callback, not the app deep link. Native crypto is
+installed before the Supabase client is created so PKCE uses secure randomness.
 
 Relevant code:
 

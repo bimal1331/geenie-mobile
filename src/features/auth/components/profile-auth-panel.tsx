@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 
 import { SectionCard } from '@/components/app-screen';
@@ -11,13 +11,14 @@ import {
   isAppleSignInCancellation,
   sendEmailOtp,
   signInWithApple,
+  signInWithGoogle,
   signOutUser,
   verifyEmailOtp,
 } from '@/features/auth/services/auth-service';
 import { useTheme } from '@/hooks/use-theme';
 
 type AuthStep = 'email' | 'code';
-type SubmissionAction = 'apple' | 'email' | 'sign-out' | 'verify-code';
+type SubmissionAction = 'apple' | 'email' | 'google' | 'sign-out' | 'verify-code';
 
 function getAccountMonogram(value: string | null | undefined) {
   return value?.trim().charAt(0).toUpperCase() || 'G';
@@ -129,6 +130,32 @@ export function ProfileAuthPanel() {
       }
 
       setErrorMessage(message);
+    } finally {
+      setIsSubmitting(false);
+      setSubmissionAction(null);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    if (isSubmitting) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmissionAction('google');
+    setErrorMessage(null);
+    setFeedback(null);
+
+    try {
+      if (await signInWithGoogle()) {
+        setFeedback('You are now signed in.');
+      }
+    } catch (error) {
+      if (__DEV__) {
+        console.error('[ProfileAuthPanel] Unable to sign in with Google', { error });
+      }
+
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to sign in with Google.');
     } finally {
       setIsSubmitting(false);
       setSubmissionAction(null);
@@ -360,7 +387,7 @@ export function ProfileAuthPanel() {
           )}
         </View>
 
-        {step === 'email' && isAppleSignInAvailable ? (
+        {step === 'email' && Platform.OS !== 'web' ? (
           <>
             <View style={styles.signInDivider}>
               <View style={[styles.dividerLine, { backgroundColor: theme.borderSoft }]} />
@@ -369,13 +396,30 @@ export function ProfileAuthPanel() {
               </ThemedText>
               <View style={[styles.dividerLine, { backgroundColor: theme.borderSoft }]} />
             </View>
-            <AppleAuthentication.AppleAuthenticationButton
-              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-              cornerRadius={24}
-              onPress={handleAppleSignIn}
-              style={[styles.appleButton, isSubmitting && styles.appleButtonDisabled]}
-            />
+            {isAppleSignInAvailable ? (
+              <AppleAuthentication.AppleAuthenticationButton
+                buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+                cornerRadius={24}
+                onPress={handleAppleSignIn}
+                style={[styles.appleButton, isSubmitting && styles.appleButtonDisabled]}
+              />
+            ) : null}
+            <Pressable
+              accessibilityLabel="Sign in with Google"
+              accessibilityRole="button"
+              disabled={isSubmitting}
+              onPress={handleGoogleSignIn}
+              style={({ pressed }) => [
+                styles.googleButton,
+                (pressed || isSubmitting) && styles.appleButtonDisabled,
+              ]}>
+              <Image
+                source={{ uri: 'https://developers.google.com/static/identity/images/branding_guideline_sample_lt_rd_lg.png' }}
+                style={styles.googleButtonImage}
+                resizeMode="contain"
+              />
+            </Pressable>
           </>
         ) : null}
 
@@ -419,6 +463,15 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
   },
   appleButton: {
+    height: 48,
+    width: '100%',
+  },
+  googleButton: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  googleButtonImage: {
     height: 48,
     width: '100%',
   },
