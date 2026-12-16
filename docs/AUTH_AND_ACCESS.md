@@ -123,3 +123,15 @@ the Apple token before deleting the account, without retaining Apple tokens.
 If authorization or revocation fails, the user can explicitly proceed and is
 then directed to revoke access manually in Apple Account settings. Cancelling
 Apple's authorization prompt leaves the Geenie account intact.
+
+For Google-linked accounts, a deletion-only OAuth request gets a fresh code
+without signing into Supabase or changing the current session. The mobile app
+checks the callback state and uses PKCE; the server verifies the Google subject
+against the linked identity before revoking. If Google disconnection fails, the
+user may explicitly delete anyway and disconnect manually. Google cancellation
+leaves the Geenie account intact. Provider revocation and account deletion are
+separate operations, so a retry may be necessary after partial success.
+
+When both Apple and Google identities are linked, the app pauses after the Apple
+sheet and asks the user to continue to Google. Cancelling this intermediate
+step discards the Apple authorization code without deleting the account.
