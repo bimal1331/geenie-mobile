@@ -150,9 +150,8 @@ export function DailyRhythmSection() {
 
   useFocusEffect(
     useCallback(() => {
-      void refresh();
       void refreshTodayListeningHistory();
-    }, [refresh, refreshTodayListeningHistory]),
+    }, [refreshTodayListeningHistory]),
   );
 
   const upcomingPractices = getUpcomingPracticeSlots(practiceSlots, now);
@@ -239,7 +238,7 @@ export function DailyRhythmSection() {
         style={[styles.stateCard, { borderColor: theme.borderSoft }]}>
         <ThemedText themeColor="textSecondary">{error}</ThemedText>
         <Pressable
-          onPress={() => void refresh()}
+          onPress={() => void refresh().catch(() => {})}
           style={({ pressed }) => pressed && styles.pressed}>
           <ThemedText type="smallBold" style={{ color: theme.accentSecondary }}>
             Try again

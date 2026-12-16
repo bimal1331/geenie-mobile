@@ -1,52 +1,23 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
 
 import { useAuthStore } from '@/features/auth/store/auth-store';
-import { listPracticeSlots } from '@/features/practice/services/practice-service';
-import type { PracticeSlot } from '@/features/practice/types';
-
-type PracticeSlotsState = {
-  practiceSlots: PracticeSlot[];
-  isLoading: boolean;
-  error: string | null;
-};
+import {
+  clearPracticeSlots,
+  loadPracticeSlots,
+  usePracticeSlotsStore,
+} from '@/features/practice/store/practice-slots-store';
 
 export function usePracticeSlots() {
   const authStatus = useAuthStore((state) => state.status);
   const userId = useAuthStore((state) => state.session?.userId ?? null);
-  const [state, setState] = useState<PracticeSlotsState>({
-    practiceSlots: [],
-    isLoading: true,
-    error: null,
-  });
+  const state = usePracticeSlotsStore();
 
   const refresh = useCallback(async () => {
     if (!userId) {
-      setState({
-        practiceSlots: [],
-        isLoading: false,
-        error: null,
-      });
       return [];
     }
 
-    setState((current) => ({ ...current, isLoading: true, error: null }));
-
-    try {
-      const practiceSlots = await listPracticeSlots();
-      setState({ practiceSlots, isLoading: false, error: null });
-      return practiceSlots;
-    } catch (error) {
-      if (__DEV__) {
-        console.error('[usePracticeSlots] Unable to load practice slots', error);
-      }
-
-      setState({
-        practiceSlots: [],
-        isLoading: false,
-        error: error instanceof Error ? error.message : 'Unable to load your practice.',
-      });
-      return [];
-    }
+    return loadPracticeSlots(userId, true);
   }, [userId]);
 
   useEffect(() => {
@@ -54,11 +25,25 @@ export function usePracticeSlots() {
       return;
     }
 
-    void refresh();
-  }, [authStatus, refresh]);
+    if (!userId) {
+      clearPracticeSlots();
+      return;
+    }
+
+    void loadPracticeSlots(userId).catch((error) => {
+      if (__DEV__) {
+        console.error('[usePracticeSlots] Unable to load practice slots', error);
+      }
+    });
+  }, [authStatus, userId]);
+
+  const isCurrentUser = state.userId === userId;
 
   return {
-    ...state,
+    practiceSlots: isCurrentUser ? state.practiceSlots : [],
+    isLoading: authStatus === 'loading' || (!!userId && (!isCurrentUser || state.isLoading)),
+    isLoaded: !!userId && isCurrentUser && state.isLoaded,
+    error: isCurrentUser ? state.error : null,
     refresh,
   };
 }

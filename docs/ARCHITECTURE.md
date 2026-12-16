@@ -63,6 +63,11 @@ device and are rebuilt whenever the signed-in plan is refreshed. This avoids a
 push-notification server for explicit user schedules while preserving the plan
 across devices and reinstalls.
 
+The current user's practice slots are shared in memory across Home, the editor,
+and reminder synchronization. They load once per sign-in and refresh after an
+edit; returning to Home or foregrounding the app does not fetch them again.
+Changes made on another device appear after restarting or signing in again.
+
 The canonical mobile API contract lives in the sibling Admin repository at
 `geenie-admin/docs/MOBILE_API.md`. Do not duplicate endpoint contracts here;
 update that document when changing the backend contract.

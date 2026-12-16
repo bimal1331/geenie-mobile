@@ -2,16 +2,17 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { useAuthStore } from '@/features/auth/store/auth-store';
+import { usePracticeSlots } from '@/features/practice/hooks/use-practice-slots';
 import {
   clearPracticeReminders,
   syncPracticeReminders,
 } from '@/features/practice/services/practice-reminders';
-import { listPracticeSlots } from '@/features/practice/services/practice-service';
 
 /** Keeps this device's local schedule aligned with the signed-in user's plan. */
 export function PracticeReminderSyncProvider() {
   const authStatus = useAuthStore((state) => state.status);
   const userId = useAuthStore((state) => state.session?.userId ?? null);
+  const { practiceSlots, isLoaded } = usePracticeSlots();
 
   useEffect(() => {
     let isMounted = true;
@@ -27,9 +28,7 @@ export function PracticeReminderSyncProvider() {
           return;
         }
 
-        const practiceSlots = await listPracticeSlots();
-
-        if (isMounted) {
+        if (isMounted && isLoaded) {
           await syncPracticeReminders(practiceSlots);
         }
       } catch (error) {
@@ -50,7 +49,7 @@ export function PracticeReminderSyncProvider() {
       isMounted = false;
       subscription.remove();
     };
-  }, [authStatus, userId]);
+  }, [authStatus, userId, practiceSlots, isLoaded]);
 
   return null;
 }
