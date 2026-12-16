@@ -1,12 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/features/auth/hooks/use-auth';
-import { getListeningHistory } from '@/features/listening/services/listening-history-service';
+import { useWeeklyListeningHistory } from '@/features/listening/hooks/use-weekly-listening-history';
 import { getLocalDateKey } from '@/features/listening/utils/local-date';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -14,46 +13,13 @@ export function PracticeProgressSection() {
   const router = useRouter();
   const theme = useTheme();
   const { isAuthenticated } = useAuth();
-  const [listeningDays, setListeningDays] = useState<string[]>([]);
-  const week = useMemo(
-    () =>
-      Array.from({ length: 7 }, (_, index) => {
-        const date = new Date();
-
-        date.setDate(date.getDate() - ((date.getDay() + 6) % 7) + index);
-        return date;
-      }),
-    [],
-  );
-
-  const refresh = useCallback(async () => {
-    if (!isAuthenticated) {
-      setListeningDays([]);
-      return;
-    }
-
-    const days = await getListeningHistory(
-      getLocalDateKey(week[0]),
-      getLocalDateKey(week[6]),
-    );
-    const datesWithPlays = days
-      .filter((day) => day.plays.length > 0)
-      .map((day) => day.date);
-
-    setListeningDays(datesWithPlays);
-  }, [isAuthenticated, week]);
-
-  useFocusEffect(
-    useCallback(() => {
-      void refresh().catch(() => setListeningDays([]));
-    }, [refresh]),
-  );
+  const { week, days } = useWeeklyListeningHistory();
 
   if (!isAuthenticated) {
     return null;
   }
 
-  const played = new Set(listeningDays);
+  const played = new Set(days.filter((day) => day.plays.length > 0).map((day) => day.date));
 
   return (
     <View style={styles.section}>

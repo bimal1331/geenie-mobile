@@ -68,6 +68,11 @@ and reminder synchronization. They load once per sign-in and refresh after an
 edit; returning to Home or foregrounding the app does not fetch them again.
 Changes made on another device appear after restarting or signing in again.
 
+Home shares an in-memory weekly listening history between progress and daily
+rhythm. It reloads after a recorded play or a new week, and updates today's view
+when the local date changes. History recorded on another device appears after
+the next reload, such as when this device records a play or the app restarts.
+
 The canonical mobile API contract lives in the sibling Admin repository at
 `geenie-admin/docs/MOBILE_API.md`. Do not duplicate endpoint contracts here;
 update that document when changing the backend contract.

@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 
 import { ThemedText } from '@/components/themed-text';
@@ -140,19 +140,12 @@ export function DailyRhythmSection() {
   const {
     plays: todayPlays,
     isAvailable: isTodayListeningHistoryAvailable,
-    refresh: refreshTodayListeningHistory,
   } = useTodayListeningHistory();
   const { selectedVoice } = usePlaybackSettings();
   const playBundle = usePlayerStore((state) => state.playBundle);
   const [isStarting, setIsStarting] = useState(false);
   const [playError, setPlayError] = useState<string | null>(null);
   const now = new Date();
-
-  useFocusEffect(
-    useCallback(() => {
-      void refreshTodayListeningHistory();
-    }, [refreshTodayListeningHistory]),
-  );
 
   const upcomingPractices = getUpcomingPracticeSlots(practiceSlots, now);
   const nextPractice = upcomingPractices[0] ?? null;
