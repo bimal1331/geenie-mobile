@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { useAuthStore } from '@/features/auth/store/auth-store';
 import { getBundleDetail } from '@/features/bundles/services/bundle-service';
+import { takeBundleForPlayer } from '@/features/bundles/services/player-bundle-handoff';
 import { BundleDetail } from '@/features/bundles/types';
 import { usePlaybackSettings } from '@/features/settings/hooks/use-playback-settings';
 
@@ -11,7 +12,7 @@ type UseBundleDetailState = {
   error: string | null;
 };
 
-export function useBundleDetail(slug: string | null) {
+export function useBundleDetail(slug: string | null, reusePlayerHandoff = false) {
   const { selectedVoice } = usePlaybackSettings();
   const authStatus = useAuthStore((state) => state.status);
   const session = useAuthStore((state) => state.session);
@@ -35,11 +36,13 @@ export function useBundleDetail(slug: string | null) {
       }
 
       try {
-        const bundle = await getBundleDetail(slug, {
+        const selection = {
           languageCode: selectedVoice.languageCode,
           variantKey: selectedVoice.variantKey,
           providerVoiceId: selectedVoice.providerVoiceId,
-        });
+        };
+        const bundle = (reusePlayerHandoff && takeBundleForPlayer(slug, selection))
+          || await getBundleDetail(slug, selection);
 
         if (!isMounted) {
           return;
@@ -82,6 +85,7 @@ export function useBundleDetail(slug: string | null) {
     selectedVoice.variantKey,
     session?.userId,
     slug,
+    reusePlayerHandoff,
   ]);
 
   return state;

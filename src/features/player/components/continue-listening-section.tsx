@@ -7,7 +7,9 @@ import { SymbolView } from 'expo-symbols';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useAuthStore } from '@/features/auth/store/auth-store';
 import { getBundleDetail } from '@/features/bundles/services/bundle-service';
+import { rememberBundleForPlayer } from '@/features/bundles/services/player-bundle-handoff';
 import { usePlayerStore } from '@/features/player/store/player-store';
 import {
   clearContinueListeningProgress,
@@ -49,18 +51,23 @@ export function ContinueListeningSection() {
     setError(null);
 
     try {
+      const requestedUserId = useAuthStore.getState().session?.userId ?? null;
       const bundle = await getBundleDetail(progress.bundleSlug, {
         languageCode: selectedVoice.languageCode,
         variantKey: selectedVoice.variantKey,
         providerVoiceId: selectedVoice.providerVoiceId,
       });
 
+      if (requestedUserId !== (useAuthStore.getState().session?.userId ?? null)) {
+        throw new Error('Your account changed. Please try again.');
+      }
+
       if (bundle.isLocked) {
         router.push(`/bundles/${bundle.slug}`);
         return;
       }
 
-      const playableItemCount = bundle.items.filter((item) => Boolean(item.audioUrl)).length;
+      const playableItemCount = bundle.items.filter((item) => Boolean(item.audioAssetId || item.audioUrl)).length;
 
       if (playableItemCount === 0) {
         await clearContinueListeningProgress();
@@ -68,6 +75,7 @@ export function ContinueListeningSection() {
         return;
       }
 
+      rememberBundleForPlayer(bundle, selectedVoice);
       playBundle(bundle, Math.min(progress.currentIndex, playableItemCount - 1));
       router.push(`/player/${bundle.slug}`);
     } catch (caughtError) {

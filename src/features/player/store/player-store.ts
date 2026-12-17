@@ -8,6 +8,7 @@ export type PlayerQueueItem = {
   orderIndex: number;
   text: string;
   audioUrl: string | null;
+  audioAssetId: string | null;
   voiceId: string | null;
   voiceName: string | null;
 };
@@ -57,6 +58,7 @@ function toQueueItem(item: BundleDetailItem): PlayerQueueItem {
     orderIndex: item.orderIndex,
     text: item.text,
     audioUrl: item.audioUrl,
+    audioAssetId: item.audioAssetId,
     voiceId: item.voiceId,
     voiceName: item.voiceName,
   };
@@ -64,7 +66,7 @@ function toQueueItem(item: BundleDetailItem): PlayerQueueItem {
 
 function toPlayableQueue(items: BundleDetailItem[]) {
   return items
-    .filter((item) => Boolean(item.audioUrl))
+    .filter((item) => Boolean(item.audioAssetId || item.audioUrl))
     .map(toQueueItem);
 }
 

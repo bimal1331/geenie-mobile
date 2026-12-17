@@ -76,3 +76,8 @@ the next reload, such as when this device records a play or the app restarts.
 The canonical mobile API contract lives in the sibling Admin repository at
 `geenie-admin/docs/MOBILE_API.md`. Do not duplicate endpoint contracts here;
 update that document when changing the backend contract.
+
+Playback requests up to ten temporary affirmation URLs from the mobile API at
+a time, reusing them until shortly before expiry. Bundle details provide asset
+IDs without signing URLs. Each batch checks access again. Music URLs are renewed
+when the selected track is loaded or playback resumes after the cached URL ages.

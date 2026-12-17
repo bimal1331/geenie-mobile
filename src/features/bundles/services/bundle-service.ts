@@ -21,12 +21,20 @@ export async function getBundleDetail(
     languageCode: selection.languageCode,
     variantKey: selection.variantKey,
     providerVoiceId: selection.providerVoiceId,
+    audio: 'metadata',
   });
   const response = await apiGet<{ bundle: BundleDetail }>(
     `/api/mobile/bundles/${encodeURIComponent(slug)}?${searchParams.toString()}`,
     { auth: 'optional' },
   );
   return response.bundle;
+}
+
+export async function getBundleAudioBatch(slug: string, assetIds: string[]) {
+  return apiPost<{ urls: { assetId: string; audioUrl: string }[]; expiresIn: number }>(
+    `/api/mobile/bundles/${encodeURIComponent(slug)}/audio-batch`,
+    { auth: 'optional', body: JSON.stringify({ assetIds }) },
+  );
 }
 
 export async function listSavedBundles(): Promise<BundleSummary[]> {

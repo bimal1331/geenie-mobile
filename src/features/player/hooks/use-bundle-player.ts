@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 
 import { useBundleDetail } from '@/features/bundles/hooks/use-bundle-detail';
+import { matchesPlayableQueue } from '@/features/player/audio/helpers';
 import {
   playNextAffirmation,
   playPreviousAffirmation,
@@ -11,7 +12,7 @@ import { usePlayerStore } from '@/features/player/store/player-store';
 import { BundlePlayerSession } from '@/features/player/types';
 
 export function useBundlePlayer(slug: string | null) {
-  const { bundle, isLoading, error } = useBundleDetail(slug);
+  const { bundle, isLoading, error } = useBundleDetail(slug, true);
   const activeBundleSlug = usePlayerStore((state) => state.activeBundleSlug);
   const bundleTitle = usePlayerStore((state) => state.bundleTitle);
   const bundleDescription = usePlayerStore((state) => state.bundleDescription);
@@ -34,19 +35,9 @@ export function useBundlePlayer(slug: string | null) {
       return;
     }
 
-    const playableItems = bundle.items.filter((item) => Boolean(item.audioUrl));
-
     const hasMatchingQueue =
       activeBundleSlug === bundle.slug &&
-      queue.length === playableItems.length &&
-      queue.every((item, index) => {
-        const bundleItem = playableItems[index];
-
-        return (
-          item.affirmationId === bundleItem?.affirmationId &&
-          item.audioUrl === bundleItem?.audioUrl
-        );
-      });
+      matchesPlayableQueue(queue, bundle.items);
 
     if (hasMatchingQueue) {
       return;

@@ -30,6 +30,7 @@ export type BundleDetailItem = {
   variantKey: BundlePlaybackVariantKey | null;
   voiceId: string | null;
   voiceName: string | null;
+  audioAssetId: string | null;
   audioUrl: string | null;
 };
 

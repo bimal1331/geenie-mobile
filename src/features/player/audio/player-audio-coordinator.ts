@@ -1,5 +1,8 @@
 import { setAudioModeAsync, type AudioStatus } from 'expo-audio';
 
+import { getBundleAudioBatch } from '@/features/bundles/services/bundle-service';
+import { getMusicAudioUrl } from '@/features/music/services/music-service';
+
 import { BackgroundMusicEngine } from '@/features/player/audio/engines/background-music-engine';
 import { VoiceTrackEngine } from '@/features/player/audio/engines/voice-track-engine';
 import { createQueueSignature } from '@/features/player/audio/helpers';
@@ -42,7 +45,13 @@ export class PlayerAudioCoordinator {
   private hasCompletedBundle = false;
   private sawDidJustFinish = false;
   private loadRequestId = 0;
+  private loadingTrackKey: string | null = null;
+  private audioUrls = new Map<string, { url: string; expiresAt: number }>();
   private trackedSessionRevision: number | null = null;
+  private selectedMusicId: string | null = null;
+  private musicUrlExpiresAt = 0;
+  private musicRequestId = 0;
+  private musicRequestPending = false;
 
   initialize() {
     if (this.initialized) {
@@ -63,6 +72,13 @@ export class PlayerAudioCoordinator {
   }
 
   dispose() {
+    this.loadRequestId += 1;
+    this.loadingTrackKey = null;
+    this.audioUrls.clear();
+    this.musicRequestId += 1;
+    this.musicRequestPending = false;
+    this.selectedMusicId = null;
+    this.musicUrlExpiresAt = 0;
     this.clearAffirmationGap();
     this.voiceEngine.destroy();
     this.musicEngine.destroy();
@@ -83,6 +99,9 @@ export class PlayerAudioCoordinator {
     const nextSessionKey = `${session.sessionRevision}:${createQueueSignature(session.queue)}`;
 
     if (session.queue.length === 0) {
+      this.loadRequestId += 1;
+      this.loadingTrackKey = null;
+      this.audioUrls.clear();
       this.currentSessionKey = null;
       this.loadedTrackKey = null;
       this.pendingAdvanceIndex = null;
@@ -97,6 +116,7 @@ export class PlayerAudioCoordinator {
     const isNewSession = nextSessionKey !== this.currentSessionKey;
 
     if (isNewSession) {
+      this.audioUrls.clear();
       this.currentSessionKey = nextSessionKey;
       this.loadedTrackKey = null;
       this.pendingAdvanceIndex = null;
@@ -105,7 +125,6 @@ export class PlayerAudioCoordinator {
       this.startBundleRepeatWindow();
       this.clearAffirmationGap();
       void this.loadTrackAtIndex(session.currentIndex, {
-        shouldAutoPlay: session.isPlaying,
         forceReload: true,
       });
       return;
@@ -113,13 +132,12 @@ export class PlayerAudioCoordinator {
 
     const currentItem = session.queue[session.currentIndex] ?? null;
     const desiredTrackKey =
-      currentItem && currentItem.audioUrl
-        ? `${currentItem.affirmationId}:${currentItem.audioUrl}`
+      currentItem && (currentItem.audioAssetId || currentItem.audioUrl)
+        ? `${currentItem.affirmationId}:${currentItem.audioAssetId || currentItem.audioUrl}`
         : null;
 
     if (desiredTrackKey && desiredTrackKey !== this.loadedTrackKey) {
       void this.loadTrackAtIndex(session.currentIndex, {
-        shouldAutoPlay: session.isPlaying,
         forceReload: true,
       });
       return;
@@ -144,7 +162,55 @@ export class PlayerAudioCoordinator {
   }
 
   syncMusicSelection(selection: MusicSelectionSnapshot) {
-    this.musicEngine.setTrack(selection.selectedTrack?.audioUrl ?? null);
+    const track = selection.selectedTrack;
+
+    if (!track) {
+      this.musicRequestId += 1;
+      this.selectedMusicId = null;
+      this.musicUrlExpiresAt = 0;
+      this.musicRequestPending = false;
+      this.musicEngine.setTrack(null);
+      return;
+    }
+
+    const isDifferentTrack = this.selectedMusicId !== track.id;
+    const needsFreshUrl = !this.musicRequestPending && Date.now() >= this.musicUrlExpiresAt;
+
+    if (isDifferentTrack || needsFreshUrl) {
+      if (this.selectedMusicId !== track.id) {
+        this.musicEngine.setTrack(null);
+      }
+
+      this.selectedMusicId = track.id;
+      const requestId = ++this.musicRequestId;
+      this.musicRequestPending = true;
+
+      void getMusicAudioUrl(track.id).then((url) => {
+        if (requestId !== this.musicRequestId) {
+          return;
+        }
+
+        this.musicUrlExpiresAt = Date.now() + 55 * 60 * 1000;
+        this.musicRequestPending = false;
+        this.musicEngine.setTrack(url);
+
+        const player = usePlayerStore.getState();
+        if (
+          player.selectedMusicTrack?.id === track.id &&
+          (player.isPlaying || player.isInAffirmationGap)
+        ) {
+          void this.musicEngine.play();
+        }
+      }).catch((error) => {
+        if (requestId === this.musicRequestId) {
+          this.musicRequestPending = false;
+        }
+        if (__DEV__) {
+          console.error('[PlayerAudioCoordinator] Unable to load music', error);
+        }
+      });
+      return;
+    }
 
     if (selection.shouldKeepPlaying) {
       void this.musicEngine.play();
@@ -349,7 +415,6 @@ export class PlayerAudioCoordinator {
     });
 
     await this.loadTrackAtIndex(index, {
-      shouldAutoPlay,
       forceReload: true,
     });
   }
@@ -357,7 +422,6 @@ export class PlayerAudioCoordinator {
   private async loadTrackAtIndex(
     index: number,
     options: {
-      shouldAutoPlay: boolean;
       forceReload: boolean;
     },
   ) {
@@ -369,7 +433,7 @@ export class PlayerAudioCoordinator {
 
     const item = session.queue[index] ?? null;
 
-    if (!item?.audioUrl) {
+    if (!item || (!item.audioAssetId && !item.audioUrl)) {
       usePlayerStore.getState().syncPlaybackSnapshot({
         isPlaying: false,
         playbackError: 'Audio is not available for this affirmation.',
@@ -377,32 +441,95 @@ export class PlayerAudioCoordinator {
       return;
     }
 
-    const nextTrackKey = `${item.affirmationId}:${item.audioUrl}`;
+    const nextTrackKey = `${item.affirmationId}:${item.audioAssetId || item.audioUrl}`;
+    const loadingKey = `${session.sessionRevision}:${index}:${nextTrackKey}`;
+
+    if (this.loadingTrackKey === loadingKey) {
+      return;
+    }
+
     const requestId = ++this.loadRequestId;
+    this.loadingTrackKey = loadingKey;
 
-    await this.voiceEngine.loadTrack(
-      item,
-      {
-        bundleTitle: session.bundleTitle,
-        bundleCoverImageUrl: session.bundleCoverImageUrl,
-      },
-      {
-        forceReload: options.forceReload || this.loadedTrackKey !== nextTrackKey,
-      },
-    );
+    try {
+      let playbackItem = item;
 
-    if (requestId !== this.loadRequestId) {
-      return;
+      if (session.activeBundleSlug && item.audioAssetId) {
+        let cached = this.audioUrls.get(item.audioAssetId);
+
+        if (!cached || cached.expiresAt <= Date.now()) {
+          const assetIds = [...new Set(
+            session.queue.slice(index, index + 10)
+              .map((entry) => entry.audioAssetId)
+              .filter((id): id is string => Boolean(id))
+              .filter((id) => {
+                const existing = this.audioUrls.get(id);
+                return !existing || existing.expiresAt <= Date.now();
+              }),
+          )];
+          const requestedAt = Date.now();
+          const batch = await getBundleAudioBatch(session.activeBundleSlug, assetIds);
+
+          if (requestId !== this.loadRequestId) {
+            return;
+          }
+
+          const expiresAt = requestedAt + Math.max(0, batch.expiresIn - 60) * 1000;
+          for (const entry of batch.urls) {
+            this.audioUrls.set(entry.assetId, { url: entry.audioUrl, expiresAt });
+          }
+
+          cached = this.audioUrls.get(item.audioAssetId);
+        }
+
+        if (!cached || cached.expiresAt <= Date.now()) {
+          throw new Error('Audio URL is unavailable.');
+        }
+
+        playbackItem = { ...item, audioUrl: cached.url };
+      }
+
+      await this.voiceEngine.loadTrack(
+        playbackItem,
+        {
+          bundleTitle: session.bundleTitle,
+          bundleCoverImageUrl: session.bundleCoverImageUrl,
+        },
+        {
+          forceReload: options.forceReload || this.loadedTrackKey !== nextTrackKey,
+        },
+      );
+
+      if (requestId !== this.loadRequestId) {
+        return;
+      }
+
+      this.loadedTrackKey = nextTrackKey;
+
+      const player = usePlayerStore.getState();
+
+      if (
+        player.sessionRevision === session.sessionRevision &&
+        player.currentIndex === index &&
+        player.isPlaying
+      ) {
+        await this.voiceEngine.play();
+        return;
+      }
+
+      this.voiceEngine.pause();
+    } catch {
+      if (requestId === this.loadRequestId) {
+        usePlayerStore.getState().syncPlaybackSnapshot({
+          isPlaying: false,
+          playbackError: 'Unable to load audio. Please try again.',
+        });
+      }
+    } finally {
+      if (requestId === this.loadRequestId) {
+        this.loadingTrackKey = null;
+      }
     }
-
-    this.loadedTrackKey = nextTrackKey;
-
-    if (options.shouldAutoPlay) {
-      await this.voiceEngine.play();
-      return;
-    }
-
-    this.voiceEngine.pause();
   }
 
   private clearAffirmationGap() {
