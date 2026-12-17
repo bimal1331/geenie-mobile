@@ -12,7 +12,7 @@ import { usePlayerStore } from '@/features/player/store/player-store';
 import { BundlePlayerSession } from '@/features/player/types';
 
 export function useBundlePlayer(slug: string | null) {
-  const { bundle, isLoading, error } = useBundleDetail(slug, true);
+  const { bundle, isLoading, error } = useBundleDetail(slug);
   const activeBundleSlug = usePlayerStore((state) => state.activeBundleSlug);
   const bundleTitle = usePlayerStore((state) => state.bundleTitle);
   const bundleDescription = usePlayerStore((state) => state.bundleDescription);

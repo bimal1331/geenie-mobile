@@ -9,6 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useAuthStore } from '@/features/auth/store/auth-store';
 import { useBundleDetail } from '@/features/bundles/hooks/use-bundle-detail';
+import { updateCachedBundleSaved } from '@/features/bundles/store/bundle-detail-store';
 import {
   removeBundleFromLibrary,
   saveBundleToLibrary,
@@ -61,13 +62,21 @@ export function BundleDetailScreen({ slug }: BundleDetailScreenProps) {
     setSaveError(null);
 
     try {
+      const requestedUserId = session.userId;
+
       if (isSaved) {
         await removeBundleFromLibrary(bundle.slug);
-        setIsSaved(false);
       } else {
         await saveBundleToLibrary(bundle.slug);
-        setIsSaved(true);
       }
+
+      if (useAuthStore.getState().session?.userId !== requestedUserId) {
+        return;
+      }
+
+      const nextIsSaved = !isSaved;
+      updateCachedBundleSaved(bundle.slug, nextIsSaved);
+      setIsSaved(nextIsSaved);
     } catch (caughtError) {
       setSaveError(
         caughtError instanceof Error ? caughtError.message : 'Unable to update your library.',

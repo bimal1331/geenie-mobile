@@ -9,9 +9,8 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { useAuthStore } from '@/features/auth/store/auth-store';
-import { getBundleDetail } from '@/features/bundles/services/bundle-service';
+import { loadBundleDetail } from '@/features/bundles/store/bundle-detail-store';
 import { useTodayListeningHistory } from '@/features/listening/hooks/use-today-listening-history';
-import { rememberBundleForPlayer } from '@/features/bundles/services/player-bundle-handoff';
 import { usePlayerStore } from '@/features/player/store/player-store';
 import { usePracticeSlots } from '@/features/practice/hooks/use-practice-slots';
 import {
@@ -163,7 +162,7 @@ export function DailyRhythmSection() {
 
     try {
       const requestedUserId = useAuthStore.getState().session?.userId ?? null;
-      const bundle = await getBundleDetail(slot.bundle.slug, {
+      const bundle = await loadBundleDetail(slot.bundle.slug, {
         languageCode: selectedVoice.languageCode,
         variantKey: selectedVoice.variantKey,
         providerVoiceId: selectedVoice.providerVoiceId,
@@ -178,7 +177,6 @@ export function DailyRhythmSection() {
         return;
       }
 
-      rememberBundleForPlayer(bundle, selectedVoice);
       playBundle(bundle);
       router.push(`/player/${bundle.slug}`);
     } catch (caughtError) {
