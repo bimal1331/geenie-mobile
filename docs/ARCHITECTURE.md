@@ -64,6 +64,11 @@ are reused until an explicit refresh, an account change, or an app restart, so
 editorial or entitlement changes made elsewhere are not immediately reflected.
 The API independently checks access when issuing each batch of audio URLs.
 
+Saved bundles are cached in memory per account. Library loads them on demand,
+reuses the result across visits, and reloads after a save or removal invalidates
+the cache. Account changes clear it. Changes made elsewhere are reflected after
+an explicit refresh, account change, or app restart.
+
 Practice plans are synced through the mobile API into `public.user_practice_slots`.
 The plan itself is server-owned; Expo local-notification identifiers stay on the
 device and are rebuilt whenever the signed-in plan is refreshed. This avoids a

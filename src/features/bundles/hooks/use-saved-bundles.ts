@@ -1,97 +1,38 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { useFocusEffect } from 'expo-router';
 
-import { listSavedBundles } from '@/features/bundles/services/bundle-service';
-import { BundleSummary } from '@/features/bundles/types';
 import { useAuthStore } from '@/features/auth/store/auth-store';
-
-type UseSavedBundlesState = {
-  bundles: BundleSummary[];
-  isLoading: boolean;
-  error: string | null;
-};
+import {
+  invalidateSavedBundles,
+  loadSavedBundles,
+  useSavedBundlesStore,
+} from '@/features/bundles/store/saved-bundles-store';
 
 export function useSavedBundles() {
-  const session = useAuthStore((state) => state.session);
   const authStatus = useAuthStore((state) => state.status);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [state, setState] = useState<UseSavedBundlesState>({
-    bundles: [],
-    isLoading: true,
-    error: null,
-  });
+  const userId = useAuthStore((state) => state.session?.userId ?? null);
+  const state = useSavedBundlesStore();
 
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadSavedBundles() {
-      if (authStatus !== 'ready') {
-        return;
-      }
-
-      if (!session) {
-        setState({
-          bundles: [],
-          isLoading: false,
-          error: null,
-        });
-        return;
-      }
-
-      setState((current) => ({
-        ...current,
-        isLoading: true,
-        error: null,
-      }));
-
-      try {
-        const bundles = await listSavedBundles();
-
-        if (!isMounted) {
-          return;
-        }
-
-        setState({
-          bundles,
-          isLoading: false,
-          error: null,
-        });
-      } catch (error) {
-        if (!isMounted) {
-          return;
-        }
-
-        if (__DEV__) {
-          console.error('[useSavedBundles] Unable to load saved bundles', {
-            error,
-          });
-        }
-
-        setState({
-          bundles: [],
-          isLoading: false,
-          error: error instanceof Error ? error.message : 'Unable to load your library.',
-        });
-      }
+  useFocusEffect(useCallback(() => {
+    if (authStatus === 'ready' && userId) {
+      void loadSavedBundles(userId);
     }
+  }, [authStatus, userId, state.revision]));
 
-    void loadSavedBundles();
+  const refresh = useCallback(() => {
+    if (userId) {
+      invalidateSavedBundles(userId);
+    }
+  }, [userId]);
 
-    return () => {
-      isMounted = false;
-    };
-  }, [authStatus, reloadKey, session]);
-
-  useFocusEffect(
-    useCallback(() => {
-      setReloadKey((current) => current + 1);
-    }, []),
-  );
+  const isCurrentUser = state.userId === userId;
 
   return {
-    bundles: state.bundles,
-    isLoading: state.isLoading,
-    error: state.error,
-    refresh: () => setReloadKey((current) => current + 1),
+    bundles: isCurrentUser ? state.bundles : [],
+    isLoading: authStatus !== 'ready' || Boolean(
+      userId && (!isCurrentUser || state.isLoading || (!state.isValid && !state.error)),
+    ),
+    error: isCurrentUser ? state.error : null,
+    refresh,
   };
 }

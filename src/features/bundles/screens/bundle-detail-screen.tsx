@@ -10,6 +10,7 @@ import { Spacing } from '@/constants/theme';
 import { useAuthStore } from '@/features/auth/store/auth-store';
 import { useBundleDetail } from '@/features/bundles/hooks/use-bundle-detail';
 import { updateCachedBundleSaved } from '@/features/bundles/store/bundle-detail-store';
+import { invalidateSavedBundles } from '@/features/bundles/store/saved-bundles-store';
 import {
   removeBundleFromLibrary,
   saveBundleToLibrary,
@@ -76,6 +77,7 @@ export function BundleDetailScreen({ slug }: BundleDetailScreenProps) {
 
       const nextIsSaved = !isSaved;
       updateCachedBundleSaved(bundle.slug, nextIsSaved);
+      invalidateSavedBundles(requestedUserId);
       setIsSaved(nextIsSaved);
     } catch (caughtError) {
       setSaveError(
