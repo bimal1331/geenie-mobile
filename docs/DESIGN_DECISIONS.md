@@ -130,6 +130,9 @@ History groups play events by day and retains multiple listens of the same
 bundle. Practice slots may reuse a bundle, so progress never assigns a play to
 a particular slot or launch surface.
 
+The selected day's history shows each bundle with a compact listen count; it
+does not display individual listening times.
+
 ## Maintenance rule
 
 Add an entry only after a product/design direction is approved and would affect

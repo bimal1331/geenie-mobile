@@ -97,7 +97,7 @@ export default function PracticeHistoryScreen() {
   );
   const leadingEmptyDays = Array.from({ length: monthStart.getDay() });
   const playedDates = new Set(days.map((day) => day.date));
-  const playsByBundle = new Map<string, string[]>();
+  const playsByBundle = new Map<string, { title: string; listens: number }>();
   const monthlyBundleCounts = new Map<
     string,
     { id: string; title: string; listens: number }
@@ -128,15 +128,13 @@ export default function PracticeHistoryScreen() {
     .slice(0, 5);
 
   selectedDay?.plays.forEach((play) => {
-    const times = playsByBundle.get(play.bundle.title) ?? [];
+    const bundle = playsByBundle.get(play.bundle.id) ?? {
+      title: play.bundle.title,
+      listens: 0,
+    };
 
-    times.push(
-      new Date(play.playedAt).toLocaleTimeString([], {
-        hour: 'numeric',
-        minute: '2-digit',
-      }),
-    );
-    playsByBundle.set(play.bundle.title, times);
+    bundle.listens += 1;
+    playsByBundle.set(play.bundle.id, bundle);
   });
 
   return (
@@ -307,9 +305,9 @@ export default function PracticeHistoryScreen() {
             No bundles played on this day.
           </ThemedText>
         ) : (
-          [...playsByBundle].map(([title, times]) => (
+          [...playsByBundle].map(([id, bundle]) => (
             <ThemedView
-              key={title}
+              key={id}
               type="backgroundElement"
               style={[
                 styles.play,
@@ -318,11 +316,9 @@ export default function PracticeHistoryScreen() {
                   borderColor: theme.borderSoft,
                 },
               ]}>
-              <ThemedText type="smallBold">{title}</ThemedText>
+              <ThemedText type="smallBold">{bundle.title}</ThemedText>
               <ThemedText themeColor="textSecondary">
-                {times.length === 1
-                  ? `Listened at ${times[0]}`
-                  : `Listened ${times.length} times · ${times.join(', ')}`}
+                {bundle.listens} {bundle.listens === 1 ? 'listen' : 'listens'}
               </ThemedText>
             </ThemedView>
           ))
