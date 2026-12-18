@@ -93,3 +93,10 @@ Playback requests up to ten temporary affirmation URLs from the mobile API at
 a time, reusing them until shortly before expiry. Bundle details provide asset
 IDs without signing URLs. Each batch checks access again. Music URLs are renewed
 when the selected track is loaded or playback resumes after the cached URL ages.
+
+Affirmation playback downloads authorized audio on demand into the app's
+temporary cache and reuses it for up to 60 minutes. The cache targets a maximum
+of 100 MiB, removing expired and older files when audio is loaded. The OS may
+purge cached files at any time; playback falls back to streaming if caching
+fails. Cached files can remain until a later cleanup or OS purge. Background
+music is not included in this cache.

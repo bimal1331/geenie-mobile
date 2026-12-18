@@ -1,6 +1,7 @@
 import { createAudioPlayer, type AudioPlayer, type AudioStatus } from 'expo-audio';
 import type { EventSubscription } from 'expo-modules-core';
 
+import { getCachedAffirmationAudio } from '@/features/player/audio/affirmation-cache';
 import type { PlayerQueueItem } from '@/features/player/store/player-store';
 
 type VoiceTrackContext = {
@@ -23,6 +24,8 @@ type VoiceTrackContext = {
 export class VoiceTrackEngine {
   private readonly player: AudioPlayer = createAudioPlayer(null);
   private currentTrackKey: string | null = null;
+  private currentTrackUri: string | null = null;
+  private loadRevision = 0;
   private statusSubscription: EventSubscription | null = null;
 
   get playing() {
@@ -54,8 +57,18 @@ export class VoiceTrackEngine {
     const shouldReload = options?.forceReload || this.currentTrackKey !== nextTrackKey;
 
     if (shouldReload) {
-      await this.player.replace({ uri: item.audioUrl });
+      const revision = ++this.loadRevision;
+      const uri = item.audioAssetId
+        ? await getCachedAffirmationAudio(item.audioAssetId, item.audioUrl, this.currentTrackUri)
+        : item.audioUrl;
+
+      if (revision !== this.loadRevision) {
+        return;
+      }
+
+      this.player.replace({ uri });
       this.currentTrackKey = nextTrackKey;
+      this.currentTrackUri = uri;
     }
 
     // Every freshly selected affirmation should start from the beginning.
@@ -75,11 +88,14 @@ export class VoiceTrackEngine {
   }
 
   async clearTrack() {
+    this.loadRevision += 1;
     this.currentTrackKey = null;
+    this.currentTrackUri = null;
     this.player.pause();
   }
 
   destroy() {
+    this.loadRevision += 1;
     this.statusSubscription?.remove();
     this.player.remove();
   }
