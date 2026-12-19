@@ -20,6 +20,9 @@ data behavior or API assumptions.
   settings.
 - Update the appropriate docs in the same change when mobile architecture,
   API usage, or approved design direction changes.
+- When mobile network requests, their destinations, or their trigger conditions
+  change, also update `geenie-admin/docs/request-inventory.json` when the
+  sibling repository is available.
 
 ## Expo SDK 57
 
